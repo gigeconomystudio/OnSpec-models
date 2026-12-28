@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo V105q"
+
+[match]
+vendor = "LENOVO"
+types = ["13Q2", "13Q3", "13Q4", "13Q5", "13Q6", "13Q7", "13Q8", "13Q9"]

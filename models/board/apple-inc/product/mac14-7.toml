@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Apple's own pages: https://support.apple.com/en-us/108052 (MacBook Pro), 102869 (MacBook Air), 103257 (MacBook), 108054 (iMac), 102852 (Mac mini), 102231 (Mac Studio), 102887 (Mac Pro)
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Apple MacBook Pro (13-inch, M2, 2022)"
+
+[match]
+vendor = "Apple Inc."
+products = ["Mac14,7"]

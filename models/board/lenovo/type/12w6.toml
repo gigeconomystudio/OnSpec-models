@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkSmart Core Gen 2"
+
+[match]
+vendor = "LENOVO"
+types = ["12W6", "12W7", "12W8", "12W9", "12WA", "12WB", "12WC", "12WD", "12WE", "12WF", "12WG", "12WH", "12WJ", "12WK", "12WL", "12WM", "12WN", "12WQ", "12WR", "12WS", "12WT", "12WU", "12WV", "12WW", "12WY", "12X0", "12X1", "12X2", "12X3"]

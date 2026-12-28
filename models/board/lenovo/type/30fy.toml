@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkStation P360 Ultra"
+
+[match]
+vendor = "LENOVO"
+types = ["30FY", "30G0", "30G1", "30G2", "30G3", "30G4", "30G5", "30G6", "30G7", "30G8"]

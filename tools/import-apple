@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+"""Name every Mac by the model identifier its firmware reports.
+
+Apple's "Identify your ... model" support pages give each Mac's name with its model identifiers
+(PAGES). An Intel Mac reports that identifier to Linux as its product name ("MacBookPro16,1"). This
+writes one name-only board profile per model, matched by identifier. An identifier two models share
+(two years of one design) is named as either.
+
+    for id in 108052 102869 108054 102852 102231 102887 103257; do
+        curl -o $id.html https://support.apple.com/en-us/$id; done
+    tools/import-apple *.html [--to folder, models/ by default]
+
+The pages are read from disk: this fetches nothing, and a profile that exists is never overwritten."""
+import collections
+import html
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# OnSpec's engine places each profile by its id: OnSpec's folder is $ONSPEC, or "onspec" beside this one.
+sys.path.insert(0, os.path.join(os.environ.get("ONSPEC") or os.path.join(os.path.dirname(HERE), "onspec"), "engine"))
+from onspec import index  # noqa: E402
+
+PAGES = "https://support.apple.com/en-us/108052 (MacBook Pro), 102869 (MacBook Air), 103257 (MacBook), " \
+        "108054 (iMac), 102852 (Mac mini), 102231 (Mac Studio), 102887 (Mac Pro)"
+EITHER = 3          # an identifier more models than this share says too little to name anything
+IDENTIFIER = re.compile(r"\b[A-Z][A-Za-z]+\d+,\d+\b")
+
+
+def _text(markup):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", markup)).replace("\xa0", " ").split())
+
+
+def models(pages):
+    """[(name, [model identifiers])] from the pages' HTML: each heading with the identifiers under it."""
+    names = collections.OrderedDict()             # identifier -> the names it goes by, in the pages' order
+    for page in pages:
+        for part in re.split(r"<h2[^>]*>", page)[1:]:
+            name = _text(part.split("</h2>")[0])
+            said = re.search(r"Model Identifiers?:?\s*</b>:?\s*([^<]+)", part)
+            for i in IDENTIFIER.findall(_text(said[1])) if said and name else []:
+                if name not in names.setdefault(i, []):
+                    names[i].append(name)
+    out = collections.OrderedDict()
+    for i, called in names.items():
+        if len(called) <= EITHER:                 # one identifier for two years of a model: it is either
+            out.setdefault(" or ".join(sorted(called)), []).append(i)
+    return [(name, sorted(ids)) for name, ids in out.items()]
+
+
+def profile(name, ids):
+    listed = ", ".join(json.dumps(i) for i in ids)
+    return (f"# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0\n"
+            f"# Named from Apple's own pages: {PAGES}\n"
+            f"# Only names the model so far: add its rated specs before or after merging.\n"
+            f"schema = 1\nkind = \"board\"\nname = {json.dumps('Apple ' + name)}\n\n"
+            f"[match]\nvendor = \"Apple Inc.\"\nproducts = [{listed}]\n")
+
+
+def write(found, folder):
+    written = []
+    for name, ids in found:
+        path = os.path.join(folder, index.profile_path("board", {"vendor": "Apple Inc.", "products": ids}))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            continue
+        with open(path, "w") as f:
+            f.write(profile(name, ids))
+        written.append(path)
+    return written
+
+
+def main(argv):
+    files = [a for a in argv[1:] if a != "--to"]
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+    if "--to" in argv:
+        folder = files.pop(argv.index("--to") - 1)
+    if not files:
+        print(__doc__)
+        return 2
+    pages = []
+    for path in files:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            pages.append(f.read())
+    found = models(pages)
+    written = write(found, folder)
+    print(f"{len(found)} models, {sum(len(i) for _, i in found)} identifiers; {len(written)} profiles written")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

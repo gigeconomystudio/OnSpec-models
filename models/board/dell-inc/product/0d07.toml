@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from the maker's own driver-pack catalogue: https://downloads.dell.com/catalog/DriverPackCatalog.cab
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Dell Pro Slim Plus QBS1250/Dell Pro Slim QCS1250"
+
+[match]
+vendor = "Dell Inc."
+products = ["0D07", "0D08", "0D09", "0D0A", "0D1C", "0D1D", "0E70", "0E71"]

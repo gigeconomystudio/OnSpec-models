@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# A maker of graphics cards, by the PCI vendor id its cards carry as their subsystem's (the PCI ID
+# list, https://pci-ids.ucw.cz/). Names who made a card that has no profile of its own.
+schema = 1
+kind = "gpu"
+name = "Colorful"
+
+[match]
+maker = ["7377"]

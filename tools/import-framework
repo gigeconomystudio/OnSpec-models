@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+"""Name every Framework computer by the product name its firmware reports.
+
+Framework's own system tool (BSD-3-Clause) lists those names, each with the platform it means
+(SOURCE_URL). This writes one name-only board profile per model, matched by product name. The first
+Laptop 13s report only "Laptop": their size and generation come from the platform the tool gives them.
+
+    curl -o smbios.rs https://raw.githubusercontent.com/FrameworkComputer/framework-system/main/framework_lib/src/smbios.rs
+    tools/import-framework smbios.rs [folder, models/ by default]
+
+The file is read from disk: this fetches nothing, and a profile that exists is never overwritten."""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# OnSpec's engine places each profile by its id: OnSpec's folder is $ONSPEC, or "onspec" beside this one.
+sys.path.insert(0, os.path.join(os.environ.get("ONSPEC") or os.path.join(os.path.dirname(HERE), "onspec"), "engine"))
+from onspec import index  # noqa: E402
+
+SOURCE_URL = "https://github.com/FrameworkComputer/framework-system/blob/main/framework_lib/src/smbios.rs"
+ROW = re.compile(r'^\s*"([^"]+)"\s*=>\s*Some\(Platform::(\w+)\)')
+SIZED = re.compile(r"^(Laptop|Desktop)(\d*)")
+INTEL_GEN = re.compile(r"IntelGen(\d+)$")
+
+
+def _sold(product, platform):
+    """The name as sold: the firmware's own, with the size and generation the first models leave out."""
+    kind, size = SIZED.match(platform).groups() if SIZED.match(platform) else ("", "")
+    name = product
+    if size and re.match(r"^Laptop(\s*\(|$)", name):          # "Laptop", "Laptop (12th Gen Intel Core)"
+        name = f"Laptop {size}" + name[len("Laptop"):]
+    gen = INTEL_GEN.search(platform)
+    if gen and "(" not in name:
+        name += f" ({gen[1]}th Gen Intel Core)"
+    return name
+
+
+def models(source):
+    """[(name as sold, [product names its firmware reports])] from the tool's source text. Two
+    spellings of one platform are one model, named by the fuller spelling."""
+    by_platform = {}
+    for line in source.splitlines():
+        row = ROW.match(line)
+        if row and row[2] not in ("UnknownSystem",):
+            by_platform.setdefault(row[2], []).append(row[1])
+    out = []
+    for platform, products in by_platform.items():
+        fullest = max(products, key=lambda p: (len(p.split()), len(p)))
+        out.append((_sold(fullest, platform), sorted(products)))
+    return out
+
+
+def profile(name, products):
+    listed = ", ".join(json.dumps(p) for p in products)
+    return (f"# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0\n"
+            f"# Named from Framework's own system tool: {SOURCE_URL}\n"
+            f"# Only names the model so far: add its rated specs before or after merging.\n"
+            f"schema = 1\nkind = \"board\"\nname = {json.dumps('Framework ' + name)}\n\n"
+            f"[match]\nvendor = \"Framework\"\nproducts = [{listed}]\n")
+
+
+def write(found, folder):
+    written = []
+    for name, products in found:
+        path = os.path.join(folder, index.profile_path("board", {"vendor": "Framework", "products": products}))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            continue
+        with open(path, "w") as f:
+            f.write(profile(name, products))
+        written.append(path)
+    return written
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    with open(argv[1], encoding="utf-8") as f:
+        found = models(f.read())
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+    written = write(found, argv[2] if len(argv) > 2 else here)
+    print(f"{len(found)} models; {len(written)} profiles written")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

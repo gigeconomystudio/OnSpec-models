@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkCentre M80q"
+
+[match]
+vendor = "LENOVO"
+types = ["11DN", "11DQ", "11DR", "11DS", "11EG", "11EH", "11F6", "11F7", "11F8", "11F9", "11H7", "11H8", "11Q9", "11QA"]

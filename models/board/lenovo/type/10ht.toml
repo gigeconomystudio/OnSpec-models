@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkCentre X1"
+
+[match]
+vendor = "LENOVO"
+types = ["10HT", "10HU", "10JW", "10JX", "10JY", "10K0", "10KE", "10KF"]

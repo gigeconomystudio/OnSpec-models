@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkSmart Core"
+
+[match]
+vendor = "LENOVO"
+types = ["11LQ", "11LR", "11LS", "11LT", "11RV", "11RX", "11S0", "11S2", "11S3", "11S4", "11S5", "11S6", "12QJ", "12QK", "12QL", "12QM", "12QN", "12QQ", "12QR", "12QS"]

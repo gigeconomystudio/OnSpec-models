@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkCentre M70q Gen 3"
+
+[match]
+vendor = "LENOVO"
+types = ["11T3", "11T4", "11TY", "11U0", "11UB", "11UC", "11UD", "11UE", "11US", "11UU", "11X2", "11X6", "11X9", "11XB", "11Y5", "11Y6"]

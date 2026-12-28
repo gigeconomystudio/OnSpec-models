@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from the maker's own driver-pack catalogue: https://downloads.dell.com/catalog/DriverPackCatalog.cab
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Dell Pro 5 14 P514265"
+
+[match]
+vendor = "Dell Inc."
+products = ["0E25", "0E31", "0E5B", "0E5F", "0E65", "0E69", "0EFB", "0EFE"]

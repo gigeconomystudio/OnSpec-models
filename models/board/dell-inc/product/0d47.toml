@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from the maker's own driver-pack catalogue: https://downloads.dell.com/catalog/DriverPackCatalog.cab
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Dell Pro 13 Plus PB13255"
+
+[match]
+vendor = "Dell Inc."
+products = ["0D47", "0D48", "0D49", "0D4A", "0D4B", "0D4C", "0D61", "0D62"]

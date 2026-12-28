@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkStation P3 Tiny"
+
+[match]
+vendor = "LENOVO"
+types = ["30H0", "30H1", "30H2", "30H3", "30H4", "30H5", "30H6", "30H7"]

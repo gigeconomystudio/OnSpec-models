@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+"""Name every Lenovo model by the machine type its firmware reports.
+
+Lenovo publishes, for its own update tools, a list of its ThinkPad, ThinkCentre and ThinkStation
+models with each one's machine types (CATALOG_URL). Its product reference site lists every product's
+name as sold (NAMES_URL). This writes one name-only board profile per model, matched by machine type,
+so a ThinkPad OnSpec has never seen opens with its sold name. Ratings are added to a profile by hand,
+or from shares: a file that exists is never overwritten.
+
+    curl -o catalogv2.xml https://download.lenovo.com/cdrt/td/catalogv2.xml
+    curl -o tree.json https://psref.lenovo.com/api/ph/ProductCategoryTree
+    curl -o allModels.json https://download.lenovo.com/bsco/public/allModels.json
+    tools/import-lenovo catalogv2.xml tree.json allModels.json [folder, models/ by default]
+
+The update catalog comes first; the list of models Lenovo's diagnostics cover (allModels.json) adds
+the consumer lines: IdeaPad, Legion, Yoga, LOQ, ThinkBook, IdeaCentre. The files are read from disk:
+this fetches nothing."""
+import collections
+import json
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# OnSpec's engine places each profile by its id: OnSpec's folder is $ONSPEC, or "onspec" beside this one.
+sys.path.insert(0, os.path.join(os.environ.get("ONSPEC") or os.path.join(os.path.dirname(HERE), "onspec"), "engine"))
+from onspec import index  # noqa: E402
+
+CATALOG_URL = "https://download.lenovo.com/cdrt/td/catalogv2.xml"
+MODELS_URL = "https://download.lenovo.com/bsco/public/allModels.json"
+NAMES_URL = "https://psref.lenovo.com/api/ph/ProductCategoryTree"
+TYPE = re.compile(r"^[0-9][0-9A-Z]{3}$")
+ARCH = {"amd": "(AMD)", "intel": "(Intel)"}
+
+
+def tidy(name, types=(), shouted=True):
+    """The catalog's name without its machine types, and "10TH Gen" as Lenovo writes it: "Gen 10".
+    shouted: the list writes suffixes and words in capitals, which Lenovo doesn't."""
+    name = re.sub(r"\s+Types?\b.*$", "", name.strip(), flags=re.I)
+    words = name.split()
+    while words and words[-1].upper() in types:
+        words.pop()
+    name = " ".join(words)
+    name = re.sub(r"\b(\d+)(st|nd|rd|th) Gen\b", r"Gen \1", name, flags=re.I)
+    name = re.sub(r"\bGen-(\d+)\b", r"Gen \1", name, flags=re.I)
+    name = re.sub(r"\b2 ?IN ?1\b", "2-in-1", name, flags=re.I)
+    if not shouted:
+        return name
+    # Lenovo writes a model's letter suffix small (T480s, M70c) and its words as words (Ultra); the
+    # catalog shouts both. Short capitals are abbreviations and stay: SFF, AIO.
+    name = re.sub(r"\b([A-Z]\d{2,4})([A-Z])\b", lambda m: m[1] + m[2].lower(), name)
+    return re.sub(r"\b[A-Z]{4,}\b", lambda m: m[0].capitalize(), name)
+
+
+def _key(name):
+    return re.sub(r"\s+", " ", name).strip().lower()
+
+
+def sold_names(tree):
+    """Every product name in the reference site's product tree (its JSON, parsed)."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("ProductName"), str):
+                found.append(node["ProductName"].strip())
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(tree)
+    return found
+
+
+def models(catalog, sold=()):
+    """[(name as sold, [machine types])] from the catalog's text. A name comes spelled as the sold
+    list has it when that list knows the model, and tidied otherwise, never guessed. A machine type
+    two differently named models claim names neither."""
+    spelled = {_key(n): n for n in sold}
+    out, claims = [], collections.Counter()
+    for model in ET.fromstring(catalog.lstrip("\ufeff").strip()):
+        types = list(dict.fromkeys(t.text.strip().upper() for t in model.iter("Type") if t.text))
+        types = [t for t in types if TYPE.match(t)]
+        if not model.get("name") or not types:
+            continue
+        name = tidy(model.get("name"), types)
+        arch = ARCH.get((model.get("arch") or "").lower())
+        # the sold list adds what the catalog leaves out: a first generation, and which maker's chip
+        tries = [name, f"{name} Gen 1"] + ([f"{name} {arch}", f"{name} Gen 1 {arch}"] if arch else [])
+        name = next((spelled[_key(t)] for t in tries if _key(t) in spelled), name)
+        mine = next((entry for entry in out if entry[0] == name), None)
+        if mine is None:
+            mine = (name, [])
+            out.append(mine)
+        for t in types:
+            if t not in mine[1]:
+                mine[1].append(t)
+                claims[t] += 1
+    return [(name, sorted(kept)) for name, types in out if (kept := [t for t in types if claims[t] == 1])]
+
+
+LISTED_TYPE = re.compile(r"^(?=.*\d)[0-9A-Z]{4}$")      # "83Q6", "F0JH"; not an old five-digit type
+
+
+def listed(items):
+    """[(name, [machine types])] from Lenovo's list of the models its diagnostics cover (MODELS_URL,
+    parsed): "Lenovo Legion 5 15AGP11 (83Q6)". It has the consumer lines the update catalog leaves
+    out. A model listed once per BIOS is one model; what names no machine type is left out."""
+    out, claims = {}, collections.Counter()
+    for item in items:
+        name = item.get("name") if isinstance(item, dict) else None
+        group = re.search(r"\(([^()]*)\)", name) if isinstance(name, str) else None
+        if not group or name.startswith(("-", "ThinkVision")):
+            continue
+        types = [t for t in re.split(r"[,./\s]+", group[1].upper()) if LISTED_TYPE.match(t)]
+        base = tidy(re.sub(r"^Lenovo\s+", "", name[:group.start()].strip()), shouted=False)
+        if not types or not base:
+            continue
+        mine = out.setdefault(base, [])
+        for t in types:
+            if t not in mine:
+                mine.append(t)
+                claims[t] += 1
+    return [(name, sorted(kept)) for name, types in out.items() if (kept := [t for t in types if claims[t] == 1])]
+
+
+def merge(first, second):
+    """first, then what second adds: machine types first doesn't name, under first's name for a model
+    both have."""
+    out = [(name, list(types)) for name, types in first]
+    taken = {t for _, types in out for t in types}
+    by_name = {_key(name): types for name, types in out}
+    for name, types in second:
+        new = [t for t in types if t not in taken]
+        if not new:
+            continue
+        if _key(name) in by_name:
+            by_name[_key(name)].extend(new)
+            by_name[_key(name)].sort()
+        else:
+            out.append((name, new))
+    return out
+
+
+def profile(name, types):
+    listed = ", ".join(json.dumps(t) for t in types)
+    return (f"# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0\n"
+            f"# Named from Lenovo's own model lists: {CATALOG_URL}\n"
+            f"# and {MODELS_URL}\n"
+            f"# Only names the model so far: add its rated specs before or after merging.\n"
+            f"schema = 1\nkind = \"board\"\nname = {json.dumps('Lenovo ' + name)}\n\n"
+            f"[match]\nvendor = \"LENOVO\"\ntypes = [{listed}]\n")
+
+
+def write(found, profiles_dir):
+    """Write a profile for each model that has none; the paths written."""
+    written = []
+    for name, types in found:
+        path = os.path.join(profiles_dir, index.profile_path("board", {"vendor": "LENOVO", "types": types}))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            continue
+        with open(path, "w") as f:
+            f.write(profile(name, types))
+        written.append(path)
+    return written
+
+
+def main(argv):
+    if len(argv) < 4:
+        print(__doc__)
+        return 2
+    with open(argv[1], encoding="utf-8-sig") as f:
+        catalog = f.read()
+    with open(argv[2], encoding="utf-8") as f:
+        sold = sold_names(json.load(f))
+    # models/, not profiles/: the lists go out in the database, where a computer fetches only its own model
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+    with open(argv[3], encoding="utf-8-sig") as f:
+        found = merge(models(catalog, sold), listed(json.load(f)))
+    written = write(found, argv[4] if len(argv) > 4 else here)
+    print(f"{len(found)} models, {sum(len(t) for _, t in found)} machine types; {len(written)} profiles written")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+"""Name Dell and HP computers from the driver-pack catalogues the makers publish.
+
+Dell's catalogue names each model with its system codes, which the firmware reports as the product
+SKU ("0A36"). HP's names each with its board codes, which the firmware reports as the board name
+("880D"). This writes one name-only board profile per model. A code two models claim names neither:
+there the firmware's own product name says which it is.
+
+    curl -O https://downloads.dell.com/catalog/DriverPackCatalog.cab
+    curl -O https://hpia.hpcloud.hp.com/downloads/driverpackcatalog/HPClientDriverPackCatalog.cab
+    cabextract DriverPackCatalog.cab HPClientDriverPackCatalog.cab
+    tools/import-driver-packs dell DriverPackCatalog.xml [folder, models/ by default]
+    tools/import-driver-packs hp HPClientDriverPackCatalog.xml [folder]
+
+The file is read from disk: this fetches nothing, and a profile that exists is never overwritten."""
+import collections
+import json
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# OnSpec's engine places each profile by its id: OnSpec's folder is $ONSPEC, or "onspec" beside this one.
+sys.path.insert(0, os.path.join(os.environ.get("ONSPEC") or os.path.join(os.path.dirname(HERE), "onspec"), "engine"))
+from onspec import index  # noqa: E402
+
+SOURCES = {"dell": "https://downloads.dell.com/catalog/DriverPackCatalog.cab",
+           "hp": "https://hpia.hpcloud.hp.com/downloads/driverpackcatalog/HPClientDriverPackCatalog.cab"}
+VENDORS = {"dell": "Dell Inc.", "hp": "HP"}
+
+
+def _models(claims):
+    """[(name, [codes])] from (code, name) pairs, without the codes more than one name claims."""
+    names = collections.OrderedDict()
+    for code, name in claims:
+        code, name = (code or "").strip().upper(), " ".join((name or "").split())
+        if code and name and name not in names.setdefault(code, []):
+            names[code].append(name)
+    out = collections.OrderedDict()
+    for code, called in names.items():
+        if len(called) == 1:
+            out.setdefault(called[0], []).append(code)
+    return [(name, sorted(codes)) for name, codes in out.items()]
+
+
+def dell(text):
+    found = _models((m.get("systemID"), m.get("name")) for m in ET.fromstring(text).iter()
+                    if m.tag.rpartition("}")[2] == "Model")
+    return [(name if name.startswith("Dell ") else "Dell " + name, codes) for name, codes in found]
+
+
+def hp(text):
+    return _models((code, pack.findtext("SystemName")) for pack in ET.fromstring(text).iter("ProductOSDriverPack")
+                   for code in (pack.findtext("SystemId") or "").split(","))
+
+
+def profile(vendor, name, codes, maker):
+    listed = ", ".join(json.dumps(c) for c in codes)
+    return (f"# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0\n"
+            f"# Named from the maker's own driver-pack catalogue: {SOURCES[maker]}\n"
+            f"# Only names the model so far: add its rated specs before or after merging.\n"
+            f"schema = 1\nkind = \"board\"\nname = {json.dumps(name)}\n\n"
+            f"[match]\nvendor = {json.dumps(vendor)}\nproducts = [{listed}]\n")
+
+
+def write(vendor, found, folder, maker):
+    written = []
+    for name, codes in found:
+        path = os.path.join(folder, index.profile_path("board", {"vendor": vendor, "products": codes}))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            continue
+        with open(path, "w") as f:
+            f.write(profile(vendor, name, codes, maker))
+        written.append(path)
+    return written
+
+
+def main(argv):
+    if len(argv) < 3 or argv[1] not in SOURCES:
+        print(__doc__)
+        return 2
+    with open(argv[2], "rb") as f:
+        found = {"dell": dell, "hp": hp}[argv[1]](f.read())
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+    written = write(VENDORS[argv[1]], found, argv[3] if len(argv) > 3 else here, argv[1])
+    print(f"{len(found)} models, {sum(len(c) for _, c in found)} codes; {len(written)} profiles written")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

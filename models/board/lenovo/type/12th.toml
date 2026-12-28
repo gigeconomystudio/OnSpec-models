@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkCentre M90q Gen 5"
+
+[match]
+vendor = "LENOVO"
+types = ["12TH", "12TJ", "12TK", "12TL", "12TT", "12TU", "12TV", "12TW", "13E6", "13L2"]

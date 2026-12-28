@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Named from Lenovo's own model lists: https://download.lenovo.com/cdrt/td/catalogv2.xml
+# and https://download.lenovo.com/bsco/public/allModels.json
+# Only names the model so far: add its rated specs before or after merging.
+schema = 1
+kind = "board"
+name = "Lenovo ThinkCentre E63z"
+
+[match]
+vendor = "LENOVO"
+types = ["10D4", "10D5", "10D6", "10D7", "10E0", "10E1", "10E2", "10E3", "10EJ", "10EK", "10EL", "10EM"]
