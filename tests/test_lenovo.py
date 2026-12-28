@@ -122,6 +122,14 @@ class LenovoCatalogTests(unittest.TestCase):
         self.assertEqual(lenovo.tidy("ThinkPad A485"), "ThinkPad A485")
         self.assertEqual(self.models["ThinkStation P5 Gen 2"], ["30GA"])      # only real machine types
 
+    def test_a_sold_name_without_its_generation_or_chip_maker_is_found(self):
+        sold = ["ThinkPad Z16 Gen 1", "ThinkPad L15 Gen 1 (Intel)", "ThinkPad L15 Gen 1 (AMD)"]
+        catalog = """<ModelList><Model name="ThinkPad Z16 Type 21D4 21D5" arch="AMD"><Types><Type>21D4</Type></Types></Model>
+<Model name="ThinkPad L15 Type 20U3" arch="Intel"><Types><Type>20U3</Type></Types></Model>
+<Model name="ThinkPad L15 Type 20U7"><Types><Type>20U7</Type></Types></Model></ModelList>"""
+        self.assertEqual(lenovo.models(catalog, sold), [("ThinkPad Z16 Gen 1", ["21D4"]), ("ThinkPad L15 Gen 1 (Intel)", ["20U3"]),
+                                                        ("ThinkPad L15", ["20U7"])])       # which chip isn't said: not guessed
+
     def test_a_type_two_models_share_names_neither(self):
         self.assertEqual(self.models["ThinkCentre M715q"], ["10M4"])
         self.assertNotIn("10XX", [t for types in self.models.values() for t in types])
